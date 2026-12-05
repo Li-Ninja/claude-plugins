@@ -16,6 +16,13 @@
 - marketplace 名稱（`marketplace.json` 的 `name`）與 repo 名稱無關，不得含 `claude-plugins` 這類官方字樣（validate 會擋）；repo 名稱不受此限。
 - 改版時 `plugins/ninja/.claude-plugin/plugin.json` 與 `marketplace.json` 的 `version` 同步。
 
+## 上游同步（`/team`）
+
+- `plugins/ninja` 的 `/team` 是使用者個人版的對外移植：只用 Claude，拿掉額度池、Codex 與個人路徑。
+- 上游在使用者的 god repo：`agents/claude/skills/team/`（流程）、`agents/claude/CLAUDE.md` 的「大項目分流」一節（共通規則與主視窗規則），以及 `agents/claude/hooks/goal.py` 的團隊功能（`start --team`、`line`、`team-check`、`ask`、`stop`、`status`、`hook-stop`）。
+- 同步是手動的：上游有實質修改時，由使用者開本 repo 的 session，只移植適用部分；不自動同步，也不整份覆蓋。
+- 本節只寫在 repo 內部文件；README、`SKILL.md` 等給使用者看的檔案不得提到 god。
+
 ## 驗證
 
 - `claude plugin validate .`（marketplace）與 `claude plugin validate plugins/ninja`

@@ -2,6 +2,10 @@
 
 ## 2026-12-05
 
+### 記錄 /team 的上游同步規則
+
+- `AGENTS.md` 新增「上游同步（`/team`）」：`plugins/ninja` 的 `/team` 是使用者個人版（god repo）的對外移植，上游修改時手動移植適用部分；只寫在內部文件，不出現在 README 與 `SKILL.md`。
+
 ### plugin 改為單一工具組 ninja
 
 - `plugins/team` 改名 `plugins/ninja`，plugin 名 `ninja`（安裝 `ninja@ninja-plugins`，全名 `/ninja:team`，平常打 `/team`）；之後的 skill 都加在同一個 plugin。
