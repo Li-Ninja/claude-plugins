@@ -1,0 +1,17 @@
+{
+  "name": "claude-team",
+  "owner": {
+    "name": "ninja"
+  },
+  "metadata": {
+    "description": "Claude Code /team 大項目分流 plugin。"
+  },
+  "plugins": [
+    {
+      "name": "claude-team",
+      "description": "/team：主 session 當大腦，把大項目拆成多條工作線，各開一個子 session 在獨立 worktree 實作，再整合回一條整合分支。只用 Claude。",
+      "version": "0.1.0",
+      "source": "./"
+    }
+  ]
+}

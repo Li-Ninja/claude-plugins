@@ -1,0 +1,16 @@
+{
+  "description": "/team 持續模式：只在本 session 有進行中的團隊時推動下一輪，其他 session 直接放行。",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/team.py\" hook-stop",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
