@@ -2,6 +2,11 @@
 
 ## 2026-12-05
 
+### plugin 改為單一工具組 ninja
+
+- `plugins/team` 改名 `plugins/ninja`，plugin 名 `ninja`（安裝 `ninja@ninja-plugins`，全名 `/ninja:team`，平常打 `/team`）；之後的 skill 都加在同一個 plugin。
+- README、AGENTS、PROJECT_STATE 改為單一 plugin 結構，補「新增 skill」步驟與 hook 範圍限制。
+
 ### 補上 remote 與使用說明
 
 - 設定 `origin` 為 GitHub `Li-Ninja/claude-plugins`，README 的 marketplace add 指令改為實際 URL。

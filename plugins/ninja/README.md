@@ -1,12 +1,10 @@
-# team
+# ninja
 
-Claude Code plugin，提供 `/team` 指令：主 session 當「大腦」，把大項目拆成多條工作線，每條線開一個子 session 在自己的 git worktree 實作，最後整合回一條整合分支。只用 Claude，不需要其他工具或帳號。
+Claude Code plugin，一次安裝取得下列所有 skill。平常直接打 `/<skill>`；只有你自己另有同名指令時，才用全名 `/ninja:<skill>`。
 
-## 需求
-
-- **Claude 桌面版（Code 分頁）**：子 session（`start_session`）、側欄與進度表是桌面版的功能，終端機版 `claude` 無法使用此流程。
-- `git`，目標專案是 git repo。
-- `python3`（3.9 以上，只用標準函式庫）；持續模式的 Stop hook 需要它。主要在 macOS 驗證；Windows 未驗證。
+| Skill | 說明 |
+| --- | --- |
+| `/team` | 大項目分流：主 session 當「大腦」，把大項目拆成多條工作線，每條線開一個子 session 在自己的 git worktree 實作，最後整合回一條整合分支。只用 Claude |
 
 ## 安裝
 
@@ -14,10 +12,18 @@ Claude Code plugin，提供 `/team` 指令：主 session 當「大腦」，把�
 
 ```text
 /plugin marketplace add https://github.com/Li-Ninja/claude-plugins.git
-/plugin install team@ninja-plugins
+/plugin install ninja@ninja-plugins
 ```
 
-安裝後重開 session 生效。更新：`/plugin marketplace update ninja-plugins`。
+安裝後重開 session 生效。更新：`/plugin marketplace update ninja-plugins`。移除：`/plugin uninstall ninja@ninja-plugins`。
+
+# /team
+
+## 需求
+
+- **Claude 桌面版（Code 分頁）**：子 session（`start_session`）、側欄與進度表是桌面版的功能，終端機版 `claude` 無法使用此流程。
+- `git`，目標專案是 git repo。
+- `python3`（3.9 以上，只用標準函式庫）；持續模式的 Stop hook 需要它。主要在 macOS 驗證；Windows 未驗證。
 
 ## 使用
 
@@ -27,7 +33,7 @@ Claude Code plugin，提供 `/team` 指令：主 session 當「大腦」，把�
 /team 幫結帳流程加上優惠券；做到 18:00
 ```
 
-如果你自己另有叫 `team` 的 skill 或指令，`/team` 會先對到那個；這時改打全名 `/team:team`。
+如果你自己另有叫 `team` 的 skill 或指令，`/team` 會先對到那個；這時改打全名 `/ninja:team`。
 
 流程：
 
@@ -53,23 +59,22 @@ Stop hook 只對「有進行中團隊的大腦 session」生效，其他 session
 
 - 在大腦 session 說「停止」：大腦會結束持續模式，列出還在跑的線，問你要不要停掉。
 - 手動：`python3 <plugin 路徑>/scripts/team.py stop --team <slug>`。
-- 移除 plugin：`/plugin uninstall team@ninja-plugins`。
 
-## 開發
+# 開發
 
 在 repo 根目錄執行：
 
 ```bash
-python3 -m unittest discover -s plugins/team/tests
-claude plugin validate plugins/team
+python3 -m unittest discover -s plugins/ninja/tests
+claude plugin validate plugins/ninja
 ```
 
-結構（`plugins/team/` 底下）：
+結構（`plugins/ninja/` 底下）：
 
 ```text
 .claude-plugin/plugin.json       plugin 資訊
 skills/team/SKILL.md             /team 流程
-hooks/hooks.json                 Stop hook
+hooks/hooks.json                 Stop hook（/team 持續模式）
 scripts/team.py                  持續模式狀態與 hook
 tests/test_team.py               team.py 測試
 ```
