@@ -2,6 +2,12 @@
 
 ## 2026-12-05
 
+### 改為多 plugin marketplace
+
+- repo 由 `claude-team` 改名 `claude-plugins`，作為多 plugin 的 marketplace（marketplace 名稱 `ninja-plugins`）；原 plugin 移到 `plugins/team/`，plugin 名改為 `team`（指令 `/team:team`，安裝 `team@ninja-plugins`）。
+- 新增根目錄 README（plugin 清單、新增 plugin 步驟）；AGENTS / PROJECT_STATE 改寫為 marketplace 層級。
+- marketplace 名稱不用 `claude-plugins`：validate 判定冒充官方；repo 名稱不受影響。
+
 ### 建立 claude-team plugin
 
 - 新增 `/team` skill（對焦 → 拆法 → 整合分支 → 每線一個子 session → 交接紀錄 → 整合；主視窗只看進度表；可選持續模式），只用 Claude，子 session 自行實作並以 subagent 做平行工作與第二意見。

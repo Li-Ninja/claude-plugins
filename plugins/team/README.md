@@ -1,0 +1,75 @@
+# team
+
+Claude Code plugin，提供 `/team` 指令：主 session 當「大腦」，把大項目拆成多條工作線，每條線開一個子 session 在自己的 git worktree 實作，最後整合回一條整合分支。只用 Claude，不需要其他工具或帳號。
+
+## 需求
+
+- **Claude 桌面版（Code 分頁）**：子 session（`start_session`）、側欄與進度表是桌面版的功能，終端機版 `claude` 無法使用此流程。
+- `git`，目標專案是 git repo。
+- `python3`（3.9 以上，只用標準函式庫）；持續模式的 Stop hook 需要它。主要在 macOS 驗證；Windows 未驗證。
+
+## 安裝
+
+在 Claude Code 輸入：
+
+```text
+/plugin marketplace add <claude-plugins repo 的 git URL 或本機路徑>
+/plugin install team@ninja-plugins
+```
+
+安裝後重開 session 生效。更新：`/plugin marketplace update ninja-plugins`。
+
+## 使用
+
+在桌面版開一個指向目標 repo 的 session，輸入：
+
+```text
+/team:team 幫結帳流程加上優惠券；做到 18:00
+```
+
+（沒有其他同名指令時也可以直接打 `/team`。）
+
+流程：
+
+1. **對焦**：大腦先讀 repo，只問查不到的事（目標、驗收、不做什麼）。
+2. **拆法**：提出工作線（名稱、目標、驗收、檔案範圍、effort）與整合分支，等你確認。
+3. **開工**：開整合分支，每條線開一個子 session（獨立 worktree、沿用大腦模型、effort 不高於大腦）。
+4. **進行中**：主視窗只顯示進度表；只有 ✅ 里程碑、⚠ 等你決定、🔴 重大風險會多寫。線內問題在子 session 裡問你，點側欄進去回答。
+5. **整合**：大腦驗收各線交接紀錄、合回整合分支。**合回 main、push、production、DB 一律先問你。**
+
+紀錄放在 `~/.claude/teams/<slug>/`：`TEAM.md`（總表）與各線交接紀錄，不寫進你的 repo。
+
+## 持續模式
+
+在參數帶截止（`做到 23:00`、`3h`、`直到停止`），或中途說「一直做到我喊停」。之後 plugin 的 Stop hook 會：
+
+- 有線在跑：讓大腦休息，等子 session 回報再叫醒。
+- 全部線結束：叫大腦規劃下一輪（在已確認的方向與驗收內）。
+- 自動結束：到截止、你喊停、達回合上限（300），或連續 3 輪 repo 沒變化；macOS 會發通知。
+
+Stop hook 只對「有進行中團隊的大腦 session」生效，其他 session 一律直接放行。
+
+## 停止
+
+- 在大腦 session 說「停止」：大腦會結束持續模式，列出還在跑的線，問你要不要停掉。
+- 手動：`python3 <plugin 路徑>/scripts/team.py stop --team <slug>`。
+- 移除 plugin：`/plugin uninstall team@ninja-plugins`。
+
+## 開發
+
+在 repo 根目錄執行：
+
+```bash
+python3 -m unittest discover -s plugins/team/tests
+claude plugin validate plugins/team
+```
+
+結構（`plugins/team/` 底下）：
+
+```text
+.claude-plugin/plugin.json       plugin 資訊
+skills/team/SKILL.md             /team 流程
+hooks/hooks.json                 Stop hook
+scripts/team.py                  持續模式狀態與 hook
+tests/test_team.py               team.py 測試
+```
