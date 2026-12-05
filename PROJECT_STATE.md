@@ -5,7 +5,7 @@
 ## 現況
 
 - repo `claude-plugins`，marketplace 名稱 `ninja-plugins`，目前 1 個 plugin。
-- `team` `0.1.0`：`/team` skill（指令 `/team:team`）、Stop hook、`scripts/team.py`（start / line / ask / status / team-check / stop / hook-stop）與 24 個單元測試。狀態目錄 `~/.claude/teams/<slug>/`，可用 `CLAUDE_TEAM_DIR` 覆寫。
+- `team` `0.1.0`：`/team` skill（指令 `/team`，撞名時用全名 `/team:team`）、Stop hook、`scripts/team.py`（start / line / ask / status / team-check / stop / hook-stop）與 24 個單元測試。狀態目錄 `~/.claude/teams/<slug>/`，可用 `CLAUDE_TEAM_DIR` 覆寫。
 - 尚無 remote；建立與 push 需使用者授權。
 
 ## 已知限制

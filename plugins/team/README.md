@@ -13,7 +13,7 @@ Claude Code plugin，提供 `/team` 指令：主 session 當「大腦」，把�
 在 Claude Code 輸入：
 
 ```text
-/plugin marketplace add <claude-plugins repo 的 git URL 或本機路徑>
+/plugin marketplace add https://github.com/Li-Ninja/claude-plugins.git
 /plugin install team@ninja-plugins
 ```
 
@@ -24,10 +24,10 @@ Claude Code plugin，提供 `/team` 指令：主 session 當「大腦」，把�
 在桌面版開一個指向目標 repo 的 session，輸入：
 
 ```text
-/team:team 幫結帳流程加上優惠券；做到 18:00
+/team 幫結帳流程加上優惠券；做到 18:00
 ```
 
-（沒有其他同名指令時也可以直接打 `/team`。）
+如果你自己另有叫 `team` 的 skill 或指令，`/team` 會先對到那個；這時改打全名 `/team:team`。
 
 流程：
 

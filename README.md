@@ -7,7 +7,7 @@
 在 Claude Code 輸入：
 
 ```text
-/plugin marketplace add <本 repo 的 git URL 或本機路徑>
+/plugin marketplace add https://github.com/Li-Ninja/claude-plugins.git
 ```
 
 之後用 `/plugin install <plugin>@ninja-plugins` 安裝需要的 plugin；更新用 `/plugin marketplace update ninja-plugins`。

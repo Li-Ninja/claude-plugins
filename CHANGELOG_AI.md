@@ -2,6 +2,11 @@
 
 ## 2026-12-05
 
+### 補上 remote 與使用說明
+
+- 設定 `origin` 為 GitHub `Li-Ninja/claude-plugins`，README 的 marketplace add 指令改為實際 URL。
+- `team` README 改以 `/team` 為主要用法，只在使用者自己另有 `team` 指令時才用全名 `/team:team`。
+
 ### 改為多 plugin marketplace
 
 - repo 由 `claude-team` 改名 `claude-plugins`，作為多 plugin 的 marketplace（marketplace 名稱 `ninja-plugins`）；原 plugin 移到 `plugins/team/`，plugin 名改為 `team`（指令 `/team:team`，安裝 `team@ninja-plugins`）。
