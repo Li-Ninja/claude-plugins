@@ -13,13 +13,14 @@ disable-model-invocation: true
 
 本檔自成一套，不依賴使用者其他設定。只用 Claude：實作由各子 session 自己做，需要平行或第二意見時用 subagent（Agent 工具），不派外部工具或其他帳號。
 
-狀態工具（python3 標準函式庫）：
+狀態與盤點工具（python3 標準函式庫）：
 
 ```bash
-T="${CLAUDE_PLUGIN_ROOT}/scripts/team.py"
+T="${CLAUDE_PLUGIN_ROOT}/scripts/team.py"            # 持續模式狀態
+W="${CLAUDE_PLUGIN_ROOT}/scripts/worktree-audit.py"  # 暫存 worktree 盤點與收尾（第 6 節）
 ```
 
-若上面的變數沒有被展開成實際路徑，改用本 skill 目錄往上兩層的 `scripts/team.py`。第一次用時把展開後的**絕對路徑**記進 `TEAM.md`，給子 session 的 brief 也一律寫絕對路徑（子 session 沒有這個變數）。
+若上面的變數沒有被展開成實際路徑，改用本 skill 目錄往上兩層的 `scripts/`。第一次用時把展開後的**絕對路徑**記進 `TEAM.md`，給子 session 的 brief 也一律寫絕對路徑（子 session 沒有這個變數）。
 
 ## 0. 術語與角色
 
@@ -49,7 +50,7 @@ T="${CLAUDE_PLUGIN_ROOT}/scripts/team.py"
 
 1. 從目標 repo 的 base（預設 `main` 目前的 commit）開整合分支，記下 base SHA。
 2. 建立團隊目錄並寫 `TEAM.md`：
-   - 狀態（進行中 / 已結束）、大腦 session ID（`SendMessage` 用 `$CLAUDE_CODE_HOST_SESSION_ID` 的 `local_…`；`team.py` 用 `$CLAUDE_CODE_SESSION_ID`）、`team.py` 絕對路徑
+   - 狀態（進行中 / 已結束）、大腦 session ID（`SendMessage` 用 `$CLAUDE_CODE_HOST_SESSION_ID` 的 `local_…`；`team.py` 用 `$CLAUDE_CODE_SESSION_ID`）、`team.py` 與 `worktree-audit.py` 絕對路徑
    - 目標、驗收、不做什麼、base SHA、整合分支
    - 工作線表：名稱、子 session id 與連結、分支、檔案範圍、effort、依賴、狀態
    - 交辦表：編號、內容、負責的線、狀態、證據
@@ -88,6 +89,14 @@ further sessions. Follow the repo's own AGENTS.md / CLAUDE.md for tests and comm
 your branch, never push, never merge into main.
 Handoff record: create ~/.claude/teams/<slug>/<line>.md in your FIRST turn and keep it current:
   branch, commit SHAs, tests run + results, important decisions, open issues.
+Temporary worktrees: any extra git worktree you create in your scratchpad (experiments, full checks,
+  cloned outputs) must be removed when done. List yours with
+  python3 <absolute path to worktree-audit.py> audit --repo <repo> --team <slug>
+  and, only after the user agrees in this session (ask every time), run
+  python3 <absolute path to worktree-audit.py> cleanup --repo <repo> --confirm <paths…>
+  (it copies files missing from the main checkout back first). Run disk-heavy work one at a time and
+  check `df` first; if free space is below the repo's minimum, clean up before running. Record every
+  temporary worktree you created, removed or kept (with the reason) in the handoff record.
 Reporting: every wrap-up recap and final message must be short and START with a status symbol
   (✅ done / ⚠ needs decision / 🔴 blocked / 進行中) followed by the handoff record path.
   Details go only in the handoff record.
@@ -144,6 +153,7 @@ Reporting: every wrap-up recap and final message must be short and START with a 
   - 回覆子 session 的訊息時，主視窗只寫一句或不寫，不轉述內容。
   - 不寫進行中自述（「正在…，接著…」）；wrap_up 需要時只寫一句指向 `TEAM.md`。
   - 細節（review 結論、各線修正內容、測試數字）寫進 `TEAM.md` 與交接紀錄，使用者說「詳情」、跑 `/team status` 或點進子 session 才展開。
+- 每次被叫醒另跑一次 `python3 "$W" audit --repo <repo> --team <slug>`（只讀）；剩餘空間低於門檻（預設 20 GiB）時，主視窗用 🔴 列出可刪的暫存 worktree 與預估可釋放空間，請使用者決定（見第 6 節「暫存 worktree 與磁碟」）。
 - 大腦自己的 Bash 一律短、前景執行；全量測試、合併後驗證、長時間建置交給負責的線或 subagent，大腦只依合併後 SHA 核對證據。
 
 ## 6. 整合
@@ -159,10 +169,25 @@ Reporting: every wrap-up recap and final message must be short and START with a 
 
 - 條件：已合入整合分支、大腦已讀交接紀錄並驗收、沒有等使用者、沒有在跑或排隊的工作、沒有掛在它身上未完成的交辦項目。
 - 封存前確認需要的成果都在已 commit 的分支或 `TEAM.md` 記載的位置，不只留在 worktree 的未追蹤檔。
+- 封存前用 `python3 "$W" audit --repo <repo> --team <slug>` 確認該線沒有殘留的暫存 worktree；有就請該線或使用者處理（見下方「暫存 worktree 與磁碟」），或在 `TEAM.md` 記下保留原因。
 - 持續模式中先跑 `python3 "$T" line <線名> done`，再用 `mcp__ccd_session_mgmt__archive_session` 封存，成功才在 `TEAM.md` 工作線表標「已封存」，主視窗不另外說。
 - 該 session 底下有本團隊以外的 session（例如使用者自己開的）就不封存。
 - 封存被拒或跳出核准提示時不重試，在 `TEAM.md` 標「可封存」。
 - 持續中的線不封存。
+
+### 暫存 worktree 與磁碟
+
+各線在自己 scratchpad 另開的 git worktree（試驗、全檢、用 clone 複製的產物）不會被 app 自動清掉，累積起來會吃滿磁碟。`worktree-audit.py` 負責盤點與收尾：
+
+- `audit`：只讀。列出每個暫存 worktree 的判定（可刪 / 保留 / 可 prune）、所屬線（依 `TEAM.md` 與交接紀錄比對）、HEAD 是否已在分支上、未提交變更、預估可釋放空間（APFS clone 用 `du` 看不出實際佔用，改算建立後新寫的檔），以及剩餘空間。有 HEAD 不在任何分支上、未提交變更、未追蹤檔、程序 cwd 在裡面等情況一律「保留」。app 管理的 session worktree（`.claude/worktrees/`）只列出、不收。
+- `cleanup`：不帶 `--confirm` 只印計畫；帶 `--confirm <路徑…>` 才刪，只接受判定為「可刪」的暫存 worktree。刪前先把主目錄沒有的檔複製回去（不覆蓋主目錄已有的檔），移除 worktree 但保留分支，最後 `git worktree prune`。
+- **刪除一律逐次經使用者同意**，不自動刪；各線收自己開的，結果記進交接紀錄。
+- 吃空間的動作（全檢、大量產物）一次只跑一個；跑前先看 `df`，低於該 repo 要求的下限就先收暫存 worktree，不硬跑。
+- repo 特有的判斷放在該 repo 的 `.claude/worktree-audit.json`，由該 repo 自己維護，例如只掃 `output/`：
+
+  ```json
+  {"scan_roots": ["output"], "exclude_globs": ["output/cache"]}
+  ```
 
 ## 7. 進行中
 
@@ -177,7 +202,7 @@ Reporting: every wrap-up recap and final message must be short and START with a 
 
 0. 本 session 是某團隊持續模式的大腦（`python3 "$T" status --json` 成功且 `status` 為 `active`）時，先跑 `python3 "$T" ask`，再做任何回覆或提問，讓這輪只回報進度。
 1. 找團隊：有帶 slug 用它；沒帶時，本 session 是某團隊的大腦或工作線就用那個團隊，否則列出 `~/.claude/teams/*/TEAM.md` 中狀態為進行中的團隊；只有一個就用它，多個就請使用者選。
-2. 讀 `TEAM.md`（工作線表、交辦表、最近的跨線決策與里程碑）、各線交接紀錄開頭與 `python3 "$T" status --team <slug> --json`（沒有持續模式時略過）；用 `mcp__ccd_session_mgmt__list_sessions`（`include_archived: true`）依 `TEAM.md` 記的 session id 對照各子 session 的實際狀態（working / needs_input / idle / 已封存），清單裡沒有的用 `mcp__ccd_session_mgmt__get_session` 查，查不到就寫「未知」。完成與否以交接紀錄的證據為準。
+2. 讀 `TEAM.md`（工作線表、交辦表、最近的跨線決策與里程碑）、各線交接紀錄開頭與 `python3 "$T" status --team <slug> --json`（沒有持續模式時略過）；用 `mcp__ccd_session_mgmt__list_sessions`（`include_archived: true`）依 `TEAM.md` 記的 session id 對照各子 session 的實際狀態（working / needs_input / idle / 已封存），清單裡沒有的用 `mcp__ccd_session_mgmt__get_session` 查，查不到就寫「未知」。完成與否以交接紀錄的證據為準。另跑 `python3 "$W" audit --repo <repo> --team <slug>`（只讀）取得暫存 worktree 與剩餘空間。
 3. 照下面格式回覆，不加其他說明：
 
 ```text
@@ -199,6 +224,10 @@ Reporting: every wrap-up recap and final message must be short and START with a 
 
 最近里程碑（最多 3 筆）
 - <時間> <一行與 commit>
+
+磁碟｜剩 <X> GiB；暫存 worktree <N> 個，可刪 <M> 個（約 <Y> GiB）
 ```
+
+剩餘空間低於門檻時，在「⚠ 等你決定」加一項：列出可刪的暫存 worktree（路徑、所屬線、要先複製回去的檔），請使用者決定是否清理；不在 status 裡刪。
 
 4. 本 session 是查詢的這個團隊的大腦時，另依第 5 節重送一次任務清單；查別的團隊時不動任務清單。

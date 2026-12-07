@@ -46,7 +46,8 @@ Claude Code plugin，一次安裝取得下列所有 skill。平常直接打 `/<s
 小技巧：
 
 - 有事只要跟大腦說：補充、交辦、回答子 session 的問題都可以在大腦講，它會轉給負責的線。你交代的每件事會編號（`U1`、`U2`…），完成要有證據才打勾。
-- 隨時在任何 session 輸入 `/team status` 看整體進度（只讀）。
+- 隨時在任何 session 輸入 `/team status` 看整體進度與磁碟剩餘空間（只讀）。
+- 各線在 scratchpad 另開的暫存 git worktree 用完就收：刪除前一定先問你，未合入的 commit、未提交變更與主目錄沒有的檔都會先保住。剩餘空間低於 20 GiB 時大腦會列出可刪清單請你決定。
 
 紀錄放在 `~/.claude/teams/<slug>/`：`TEAM.md`（總表）與各線交接紀錄，不寫進你的 repo。
 
@@ -59,6 +60,17 @@ Claude Code plugin，一次安裝取得下列所有 skill。平常直接打 `/<s
 - 自動結束：到截止、你喊停、達回合上限（300），或連續 3 輪 repo 沒變化；macOS 會發通知。
 
 Stop hook 只對「有進行中團隊的大腦 session」生效，其他 session 一律直接放行。
+
+## 暫存 worktree 與磁碟
+
+```bash
+python3 <plugin 路徑>/scripts/worktree-audit.py audit --repo <repo> [--team <slug>] [--json] [--min-free-gib 20]
+python3 <plugin 路徑>/scripts/worktree-audit.py cleanup --repo <repo> [--confirm <worktree…>]
+```
+
+- `audit` 只讀：列出暫存 worktree 的判定（可刪 / 保留 / 可 prune）、所屬線、預估可釋放空間與剩餘空間。
+- `cleanup` 不帶 `--confirm` 只印計畫；帶了才刪，且只刪判定為「可刪」的。刪前把主目錄沒有的檔複製回去，保留分支。
+- repo 專屬設定放在該 repo 的 `.claude/worktree-audit.json`，例如只掃 `output/`：`{"scan_roots": ["output"], "exclude_globs": []}`。
 
 ## 停止
 
@@ -81,5 +93,7 @@ claude plugin validate plugins/ninja
 skills/team/SKILL.md             /team 流程
 hooks/hooks.json                 Stop hook（/team 持續模式）
 scripts/team.py                  持續模式狀態與 hook
+scripts/worktree-audit.py        暫存 worktree 盤點與收尾
 tests/test_team.py               team.py 測試
+tests/test_worktree_audit.py     worktree-audit.py 測試
 ```

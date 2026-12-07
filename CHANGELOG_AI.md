@@ -2,6 +2,13 @@
 
 ## 2026-12-07
 
+### /team 暫存 worktree 盤點與收尾
+
+- 移植上游 `55bdc79`：新增 `scripts/worktree-audit.py`（`audit` 只讀、`cleanup --confirm` 經使用者同意才刪，刪前把主目錄沒有的檔複製回去、保留分支）與 16 個測試（30 → 46）。
+- 不移植：Codex companion、claude-pool 與 `goal.py jobs` 的 job 檢查；保留程序 cwd 檢查。團隊目錄改讀 `CLAUDE_TEAM_DIR`（與 `team.py` 一致）。
+- SKILL：工具變數 `W`、brief 收尾規則、封存前盤點、每次被叫醒盤點與低空間 🔴、`/team status` 磁碟列與低空間待決項、新增「暫存 worktree 與磁碟」小節（含 `.claude/worktree-audit.json` 範例）。
+- README 補用法；版本 0.2.0 → 0.3.0。
+
 ### /team 同步上游：交辦編號、/team status、封存、until
 
 - 移植上游 `3248bf3`：使用者只需對大腦說話、`Q` / `U` 編號與交辦表、派工判斷（獨立工作開新子 session、檔案重疊排隊、自動輪次被拒改提案卡）、封存已完成子 session、進度表白話「大腦｜…」第一列與溢出順序、主視窗整輪一行、新增 `/team status`。「大腦自己派的外部工作」改為大腦自己的 subagent／背景工作。

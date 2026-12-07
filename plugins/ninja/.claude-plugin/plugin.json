@@ -1,6 +1,6 @@
 {
   "name": "ninja",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ninja 工具組：一次安裝取得所有 skill。目前有 /team（大項目分流：大腦 + 子 session + 整合分支，只用 Claude）。",
   "author": {
     "name": "ninja"
