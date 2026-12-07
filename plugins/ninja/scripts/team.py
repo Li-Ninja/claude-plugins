@@ -46,7 +46,7 @@ LINE_RE = r"[a-z0-9-]{1,40}"
 
 # ---------- time ----------
 
-def parse_deadline(spec, now):
+def parse_deadline(spec, now, *, reject_past=False):
     spec = spec.strip().lower()
     if spec in {"stop", "none"}:
         return None
@@ -55,7 +55,10 @@ def parse_deadline(spec, now):
         deadline = now.replace(hour=clock.hour, minute=clock.minute, second=0, microsecond=0)
         return deadline + timedelta(days=1) if deadline < now else deadline
     if re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", spec):
-        return datetime.strptime(spec, "%Y-%m-%d %H:%M")
+        deadline = datetime.strptime(spec, "%Y-%m-%d %H:%M")
+        if reject_past and deadline.timestamp() < now.timestamp():
+            raise ValueError(spec)
+        return deadline
     duration = re.fullmatch(r"(?:(\d+)h)?(?:(\d+)m)?", spec)
     if duration and spec:
         hours, minutes = (int(part or 0) for part in duration.groups())
@@ -212,6 +215,32 @@ def require_active(sid, parser):
     if slug is None:
         parser.error("此 session 沒有進行中的團隊")
     return slug, teams_root() / slug
+
+
+def update_deadline(args, sid, parser):
+    """Change only the deadline of this session's active team; lines stay as they are."""
+    inactive = "此 session 沒有進行中的團隊，請用 start 啟動"
+    slug = session_team(sid)
+    if slug is None:
+        parser.error(inactive)
+    directory = teams_root() / slug
+    now = datetime.now()
+    with team_lock(directory):
+        state = read_json(directory / "state.json")
+        if not state or state["status"] != "active":
+            parser.error(inactive)
+        if state["brain_sid"] != sid:
+            parser.error("此 session 已不是團隊的大腦 session")
+        try:
+            deadline = parse_deadline(args.spec, now, reject_past=True)
+        except (OverflowError, OSError, ValueError):
+            parser.error("無效的 until，請用 HH:MM、YYYY-MM-DD HH:MM、1h30m、stop 或 none（日期時間須為未來）")
+        state["deadline"] = deadline.astimezone().isoformat(timespec="seconds") if deadline else None
+        write_json(directory / "state.json", state)
+    text = deadline_text(state)
+    if deadline is not None:
+        text += f"（剩餘 {remaining_text(remaining_seconds(state, now))}）"
+    print(f"截止：{text}")
 
 
 def stop(args, sid, parser):
@@ -442,6 +471,8 @@ def main():
     start_args.add_argument("--max-rounds", type=nonnegative_int, default=300, help="回合上限")
     start_args.add_argument("--idle-limit", type=nonnegative_int, default=3, help="連續無進展回合上限")
     start_args.add_argument("--force", action="store_true", help="重用 slug 或取代本 session 進行中的團隊")
+    until_args = commands.add_parser("until", help="只改進行中團隊的截止時間")
+    until_args.add_argument("spec", help="HH:MM、YYYY-MM-DD HH:MM、3h、90m、stop 或 none")
     stop_args = commands.add_parser("stop", help="結束團隊持續模式")
     stop_args.add_argument("--done", action="store_true", help="標記為目標達成")
     stop_args.add_argument("--team", type=team_slug, help="指定團隊（預設本 session 的團隊）")
@@ -455,7 +486,7 @@ def main():
     check_args = commands.add_parser("team-check", help="子 session 派新工作前確認團隊仍可繼續")
     check_args.add_argument("--team", type=team_slug, required=True, help="團隊 slug")
     commands.add_parser("hook-stop", help="處理 Stop hook（由 hooks.json 呼叫）")
-    for command in (start_args, stop_args, status_args, line_args, commands.choices["ask"]):
+    for command in (start_args, until_args, stop_args, status_args, line_args, commands.choices["ask"]):
         command.add_argument("--sid", help="覆寫 CLAUDE_CODE_SESSION_ID")
     args = parser.parse_args()
 
@@ -470,6 +501,8 @@ def main():
         parser.error("請設定有效的 CLAUDE_CODE_SESSION_ID 或指定 --sid")
     if args.action == "start":
         start(args, sid, parser)
+    elif args.action == "until":
+        update_deadline(args, sid, parser)
     elif args.action == "stop":
         stop(args, sid, parser)
     elif args.action == "ask":

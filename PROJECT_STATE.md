@@ -5,7 +5,7 @@
 ## 現況
 
 - repo `claude-plugins`，marketplace 名稱 `ninja-plugins`；單一 plugin `ninja`（`plugins/ninja/`，安裝 `ninja@ninja-plugins`），所有 skill 放在裡面。
-- `ninja` `0.1.0`，目前 skill：`/team`（撞名時用全名 `/ninja:team`）、Stop hook、`scripts/team.py`（start / line / ask / status / team-check / stop / hook-stop）與 24 個單元測試。狀態目錄 `~/.claude/teams/<slug>/`，可用 `CLAUDE_TEAM_DIR` 覆寫。
+- `ninja` `0.2.0`，目前 skill：`/team`（撞名時用全名 `/ninja:team`）、Stop hook、`scripts/team.py`（start / until / line / ask / status / team-check / stop / hook-stop）與 30 個單元測試；skill 含交辦編號（U / Q）、`/team status`、封存已完成子 session。上游同步至 god `3248bf3`、`4ed4036`。狀態目錄 `~/.claude/teams/<slug>/`，可用 `CLAUDE_TEAM_DIR` 覆寫。
 - 尚無 remote；建立與 push 需使用者授權。
 
 ## 已知限制

@@ -170,6 +170,63 @@ class TeamTest(unittest.TestCase):
         self.cli("stop", "--team", TEAM, env=self.no_sid_env())
         self.assert_team_ended("user-stop")
 
+    # ---- until ----
+
+    def test_until_extends_from_now_and_keeps_lines(self):
+        self.start(until="30m")
+        self.cli("line", "worker", "running")
+        before = self.state()
+        start = datetime.now().astimezone()
+        output = self.cli("until", "1h30m").stdout
+        after = self.state()
+        deadline = datetime.fromisoformat(after["deadline"])
+        self.assertGreaterEqual(deadline, start + timedelta(minutes=90, seconds=-1))
+        self.assertLessEqual(deadline, datetime.now().astimezone() + timedelta(minutes=90))
+        self.assertIn("截止：", output)
+        self.assertIn("剩餘", output)
+        self.assertEqual({k: v for k, v in after.items() if k != "deadline"},
+                         {k: v for k, v in before.items() if k != "deadline"})
+
+    def test_until_clears_deadline(self):
+        for spec in ("stop", "none"):
+            with self.subTest(spec=spec):
+                self.start("--force", until="3h")
+                self.assertEqual(self.cli("until", spec).stdout.strip(), "截止：直到使用者停止")
+                self.assertIsNone(self.state()["deadline"])
+                self.assertEqual(self.team_check(), "ok, remaining 直到使用者停止")
+
+    def test_until_rejects_invalid_and_past_wall_clock(self):
+        self.start(until="3h")
+        before = self.state()
+        for spec in ("tomorrow", "25:00", "", "2000-01-01 00:00"):
+            with self.subTest(spec=spec):
+                self.assertIn("無效的 until", self.cli("until", spec, code=2).stderr)
+        self.assertEqual(self.state(), before)
+
+    def test_until_requires_active_team(self):
+        self.assertIn("沒有進行中的團隊", self.cli("until", "3h", code=2).stderr)
+        self.start()
+        self.cli("stop")
+        self.assertIn("沒有進行中的團隊", self.cli("until", "3h", code=2).stderr)
+        self.assertIn("CLAUDE_CODE_SESSION_ID", self.cli("until", "3h", code=2, env=self.no_sid_env()).stderr)
+        self.start("--force")
+        self.cli("until", "--sid", SID, "90m", env=self.no_sid_env())
+        self.assertIsNotNone(self.state()["deadline"])
+
+    def test_until_cannot_touch_team_taken_over_by_another_session(self):
+        self.start(until="3h")
+        self.cli("start", "--sid", "another", "--team", TEAM, "--goal", "g", "--until", "stop",
+                 "--repo", str(self.repo), "--force")
+        self.assertIn("不是團隊的大腦", self.cli("until", "90m", code=2).stderr)
+        self.assertIsNone(self.state()["deadline"])
+
+    def test_until_shortened_to_now_ends_at_next_stop_and_team_check(self):
+        self.start(until="3h")
+        self.cli("line", "worker", "running")
+        self.cli("until", "0m")
+        self.assertEqual(self.team_check(code=3), "已到截止時間")
+        self.assert_ended("deadline", "已到截止時間")
+
     # ---- lines / status ----
 
     def test_line_update_and_status(self):
