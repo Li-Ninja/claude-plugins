@@ -2,6 +2,13 @@
 
 ## 2026-12-07
 
+### /team 持續模式只做確認清單、effort 預設 high
+
+- 移植上游 `f58b564` 的兩項：持續模式下一輪只取未完成 `U…` 與 `TEAM.md`「待辦清單」已確認區，新發現的工作寫進「提案」區不自己開工，沒有可做項時 `team.py stop --done` 並回報完成項與提案；對焦時列待辦清單，`TEAM.md` 加「待辦清單」（已確認、提案兩區）。
+- effort：線預設 `high`、機械性 `medium`、不高於大腦；大腦建議 `high`，`xhigh` 只在使用者指定時用。
+- 不移植：Claude 池分流與任何額度池內容。`team.py` 已有 `stop --done`，hook 文字中性，程式未改。
+- README 同步；版本 0.3.0 → 0.4.0。
+
 ### /team 暫存 worktree 盤點與收尾
 
 - 移植上游 `55bdc79`：新增 `scripts/worktree-audit.py`（`audit` 只讀、`cleanup --confirm` 經使用者同意才刪，刪前把主目錄沒有的檔複製回去、保留分支）與 16 個測試（30 → 46）。

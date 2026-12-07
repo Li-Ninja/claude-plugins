@@ -25,7 +25,7 @@ W="${CLAUDE_PLUGIN_ROOT}/scripts/worktree-audit.py"  # 暫存 worktree 盤點與
 ## 0. 術語與角色
 
 - **大腦**：使用者下 `/team` 的這個主 session。負責讀現況、和使用者對焦、提出拆法、開子 session、整合與最終驗收；**不親自做各線實作**。
-- **子 session**：用 `start_session` 開出、掛在側欄、使用者能點進去對話的 session，每條工作線一個，只開一層。
+- **子 session**：用 `start_session` 開出、掛在側欄、使用者能點進去對話的 session，每條工作線一個，只開一層。effort 預設 `high`，機械性的線用 `medium`，不高於大腦；大腦本身建議 `high`，`xhigh` 只在使用者指定時用。
 - **subagent**：Agent 工具開的背景工作，結果只交回呼叫它的 session。子 session 用它做平行工作、獨立 review 或第二意見。
 - **整合分支**：大腦從 base 開的分支，各線從它開自己的 worktree 與分支，完成後由大腦合回。
 - **交辦項目**：使用者在大腦交代的每一件事，編號 `U1`、`U2`…；子 session 等使用者回答的問題編號 `Q1`、`Q2`…。
@@ -34,14 +34,15 @@ W="${CLAUDE_PLUGIN_ROOT}/scripts/worktree-audit.py"  # 暫存 worktree 盤點與
 ## 1. 對焦整體（大腦）
 
 1. 先讀目標 repo 的 `AGENTS.md` / `CLAUDE.md`、README、狀態文件、相關 source 與 `git status`；查得到的不問。目標 repo 的規則（分支、commit、測試、push）優先於本檔預設。
-2. 用 `mcp__ccd_session_mgmt__get_session`（`session_id: "self"`）取得大腦目前的模型與 effort。不讀環境變數（那是 session 開啟時的值，使用者之後在選單調整不會更新）。子 session 會沿用大腦模型；effort 是各線上限。
+2. 用 `mcp__ccd_session_mgmt__get_session`（`session_id: "self"`）取得大腦目前的模型與 effort。不讀環境變數（那是 session 開啟時的值，使用者之後在選單調整不會更新）。子 session 會沿用大腦模型；effort 是各線上限。大腦是 `xhigh` 而使用者沒指定時，建議改成 `high`（省額度）。
 3. 確認可用 `start_session`（Claude 桌面版 Code 分頁才有）。不能用就停下告訴使用者：此流程需要桌面版。
 4. 只問查不到又會改變方向的事，用一張問答卡一次問完：這次要做到什麼、怎樣算完成（驗收）、哪些不做。
 5. 提出拆法，用一張問答卡請使用者確認或修改：
    - 每條工作線：名稱（小寫英數與連字號，最多 40 字）、目標、驗收、負責的檔案範圍、effort
    - 整合分支名稱（附建議，例如 `team/<主題>`）
    - 共用檔案（介面、型別、設定）指定由哪一條線負責；有依賴的線寫明先後
-   - effort 依該線難度決定，不高於大腦自己的等級
+   - effort 預設 `high`，機械性的線 `medium`，不高於大腦自己的等級
+   - 待辦清單：本次要做的事（使用者原話整理），寫進 `TEAM.md`；持續模式只從這份清單與 `U…` 取工作
    - 平行的線不可改同一批檔案
 
 使用者確認拆法前，不開分支、不開子 session。
@@ -54,6 +55,7 @@ W="${CLAUDE_PLUGIN_ROOT}/scripts/worktree-audit.py"  # 暫存 worktree 盤點與
    - 目標、驗收、不做什麼、base SHA、整合分支
    - 工作線表：名稱、子 session id 與連結、分支、檔案範圍、effort、依賴、狀態
    - 交辦表：編號、內容、負責的線、狀態、證據
+   - 待辦清單：已確認、提案兩區
    - 跨線決策
 3. 每條沒有前置依賴的線用 `start_session` 開子 session：
    - `initiation: "user_asked"`（使用者已透過 /team 與確認拆法明確要求）
@@ -108,7 +110,7 @@ Reporting: every wrap-up recap and final message must be short and START with a 
 
 ## 3. 持續模式（可選）
 
-使用者在 `/team` 參數帶截止（`做到 23:00`、`3h`、`直到停止`），或中途說「持續到 …」「一直做到我喊停」時啟用。啟用後由 plugin 的 Stop hook 推動：有線在跑時讓大腦休息等子 session 通知；全部結束時叫大腦規劃下一輪；截止、使用者停止、達回合上限（預設 300）或連續 3 輪 repo 沒變化時自動結束（macOS 會發通知）。
+使用者在 `/team` 參數帶截止（`做到 23:00`、`3h`、`直到停止`），或中途說「持續到 …」「一直做到我喊停」時啟用。啟用後由 plugin 的 Stop hook 推動：有線在跑時讓大腦休息等子 session 通知；全部結束時叫大腦從確認過的清單取下一輪；截止、使用者停止、達回合上限（預設 300）或連續 3 輪 repo 沒變化時自動結束（macOS 會發通知）。
 
 1. 啟用：
 
@@ -121,7 +123,7 @@ Reporting: every wrap-up recap and final message must be short and START with a 
    - 已在持續模式中，使用者說「截止改到 02:00」「再做 2 小時」「改成直到我喊停」：跑 `python3 "$T" until <新截止>`（「再做 2 小時」先換算成絕對時間；「直到停止」用 `stop`），只改截止、不動各線狀態，並更新 `TEAM.md`。不要用 `start --force`（會清掉各線登記）。
    - 中途啟用：對每條還在進行的線跑 `line <線名> running`（或 `waiting-user`），並用 `SendMessage` 通知該子 session 從現在起開新工作前跑 `team-check`。
 2. 線狀態：`python3 "$T" line <線名> running|waiting-user|done|cancelled`。`start_session` 成功後才標 `running`，失敗就不標（自動輪次被拒時依第 4 節「派工判斷」改提案卡）。大腦自己跑的 subagent 或背景工作也登記成一條線，避免 hook 在它跑時推進下一輪。線的工作結束就標 `done` / `cancelled`，不必等封存。每次被叫醒時，用 `mcp__ccd_session_mgmt__list_sessions`（`linked: true`）核對各線狀態並更新。
-3. 下一輪：沿用同一個 slug、整合分支與已確認的大方向與驗收（不重跑對焦），規劃優化、補測試、修 review 發現的問題，直接開新線，不逐一和使用者核對；決策記在 `TEAM.md`。只有改方向或驗收、合回 main、push、production / DB 才找使用者，提問前先跑 `python3 "$T" ask`（讓 Stop hook 放行一次）。
+3. 下一輪：沿用同一個 slug、整合分支與已確認的大方向與驗收（不重跑對焦），只從未完成的 `U…` 與 `TEAM.md`「待辦清單」已確認區取工作，直接開新線，不逐一和使用者核對；決策記在 `TEAM.md`。新發現的工作（優化、補測試、review 發現）寫進「提案」區，使用者確認後才算可做，不自己開工。沒有可做項時跑 `python3 "$T" stop --done`，主視窗回報完成項與提案，請使用者挑下一批。只有改方向或驗收、合回 main、push、production / DB 才找使用者，提問前先跑 `python3 "$T" ask`（讓 Stop hook 放行一次）。
 4. 使用者說「停止」「停」或同義說法：立刻跑 `python3 "$T" stop`（寫入停止標記，各線在下次 `team-check` 時才會發現；要立刻停就另外 `SendMessage` 通知各線），向使用者總結並列出仍在跑的線，問要不要停掉。確定已無值得做的事時跑 `python3 "$T" stop --done`。
 5. 查狀態：`python3 "$T" status`。
 

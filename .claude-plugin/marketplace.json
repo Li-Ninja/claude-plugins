@@ -10,7 +10,7 @@
     {
       "name": "ninja",
       "description": "ninja 工具組：一次安裝取得所有 skill。目前有 /team（大項目分流：大腦 + 子 session + 整合分支，只用 Claude）。",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "source": "./plugins/ninja"
     }
   ]
