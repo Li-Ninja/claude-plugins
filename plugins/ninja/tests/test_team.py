@@ -34,6 +34,7 @@ class TeamTest(unittest.TestCase):
             "CLAUDE_CODE_SESSION_ID": SID,
             "CLAUDE_TEAM_DIR": str(self.teams_root),
             "CLAUDE_TEAM_NO_NOTIFY": "1",
+            "CLAUDE_PROJECTS_DIR": str(self.root / "projects"),
             "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_CONFIG_GLOBAL": os.devnull,
         }
@@ -326,6 +327,52 @@ class TeamTest(unittest.TestCase):
                 self.assertIsNone(after["fingerprint"])
                 self.cli("line", "worker", "done")
                 self.assert_blocked()
+
+    def subagent(self, agent, finished):
+        directory = self.root / "projects" / "some-project" / SID / "subagents"
+        directory.mkdir(parents=True, exist_ok=True)
+        meta = directory / f"agent-{agent}.meta.json"
+        if finished is None:
+            meta.write_text("{", encoding="utf-8")
+        else:
+            meta.write_text(json.dumps({"finished": finished}), encoding="utf-8")
+
+    def test_line_jobs_attach_and_status_shows_subagents(self):
+        self.start()
+        self.cli("line", "build", "running", "--job", "a1", "--job", "a2", "--job", "a1")
+        self.assertEqual(self.state()["lines"]["build"]["jobs"], ["a1", "a2"])
+        self.cli("line", "build", "--add-job", "a3")
+        line = self.state()["lines"]["build"]
+        self.assertEqual((line["state"], line["jobs"]), ("running", ["a1", "a2", "a3"]))
+        self.cli("line", "other", "--add-job", "a4", code=2)
+        self.cli("line", "build", "--add-job", "a4", "--job", "a5", code=2)
+        self.cli("line", "build", "running", "--add-job", "a4", code=2)
+        self.cli("line", "build", "--job", "bad/id", code=2)
+        self.subagent("a1", True)
+        self.subagent("a2", False)
+        status = self.cli("status").stdout
+        self.assertIn("a1: completed, a2: running, a3: missing", status)
+
+    def test_hook_rests_until_every_attached_subagent_finished(self):
+        self.start("--idle-limit", "5")
+        self.cli("line", "build", "running", "--job", "a1", "--job", "a2")
+        self.cli("line", "docs", "running", "--job", "b1")
+        self.subagent("a1", True)
+        self.subagent("a2", False)
+        self.subagent("b1", True)
+        self.assertEqual(self.hook_stop(), "")
+        self.subagent("a2", None)  # unreadable meta counts as still working
+        self.assertEqual(self.hook_stop(), "")
+        self.subagent("a2", True)
+        result = json.loads(self.hook_stop())
+        self.assertEqual(result["decision"], "block")
+        self.assertIn("subagents finished on lines build, docs.", result["reason"])
+        self.assertIn(f"~/teams/{TEAM}/TEAM.md", result["reason"])
+        self.cli("line", "docs", "waiting-user")
+        self.assertEqual(self.hook_stop(), "")
+        self.cli("line", "docs", "done")
+        self.cli("line", "build", "--add-job", "a3")
+        self.assertEqual(self.hook_stop(), "")  # a3 has no transcript yet: still starting
 
     def test_finished_lines_do_not_yield(self):
         self.start("--idle-limit", "1")

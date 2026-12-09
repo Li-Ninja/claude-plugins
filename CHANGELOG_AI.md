@@ -1,5 +1,17 @@
 # CHANGELOG_AI
 
+## 2026-12-10
+
+### /team 預設單一大腦＋看板，各線改由背景 subagent 執行
+
+- 移植上游 `046203b`、`6543d03`、`96ab966`：預設不開子 session，大腦對焦、拆線、派工、驗收；`TEAM.md` 改結構化格式（概要、工作線、等你決定、交辦表、Job 帳）；本機看板 `board.html`（深色主題、統計卡、狀態 pill、30 秒重新整理、`--watch`、格式問題紅條）；換算用量（輸入 ×1、快取讀取 ×0.1、快取寫入 ×2、輸出 ×5，message id 去重）。
+- 執行者（使用者 2026-12-10 選定）：各線是 Agent 工具派的背景 subagent，同線下一批用 `SendMessage` 接續；完成時 app 叫醒大腦，不需要 `pool-wait`。看板與 Stop hook 依大腦 transcript 下的 `subagents/agent-<id>.meta.json` 判斷 subagent 是否結束，讀不到視為仍在跑。
+- `team.py line` 新增 `--job`／`--add-job`；Stop hook 在某線登記的 subagent 都結束時指名該線；`status` 顯示各線 subagent 狀態。
+- 新增 `scripts/team-board.py`、`scripts/team-usage.py` 與測試（46 → 63）；看板讀 `state.json`（持續模式）或 `TEAM.md`「開始」作用量起算。
+- 舊模式原文移到 `skills/team/sessions-mode.md`，只在使用者明說「用子 session」時用。
+- 不移植：Codex／claude-pool／額度池、`--resume`（claude -p）、`pool-wait.py`、實驗機段落、試行清單與個人用量數字。
+- README 改寫 /team 流程與看板說明；版本 0.4.0 → 0.5.0。
+
 ## 2026-12-07
 
 ### /team 持續模式只做確認清單、effort 預設 high

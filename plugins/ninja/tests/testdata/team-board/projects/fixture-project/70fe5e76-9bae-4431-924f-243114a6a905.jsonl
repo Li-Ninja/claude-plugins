@@ -1,0 +1,6 @@
+{"type":"assistant","timestamp":"2026-12-09T03:59:59Z","message":{"id":"msg-older","usage":{"input_tokens":37}}}
+{"type":"user","timestamp":"2026-12-09T04:00:00Z","message":{"content":"ignored"}}
+{"type":"assistant","timestamp":"2026-12-09T04:00:00Z","message":{"id":"msg-main","usage":{"input_tokens":300,"cache_creation_input_tokens":4,"cache_read_input_tokens":10,"output_tokens":1}}}
+{"type":"assistant","timestamp":"2026-12-09T04:00:01Z","message":{"id":"msg-main","usage":{"input_tokens":1000,"cache_creation_input_tokens":17000000,"cache_read_input_tokens":31995005,"output_tokens":100}}}
+{"type":"assistant","timestamp":"2026-12-09T04:00:02Z","message":{"id":"msg-main","usage":{"input_tokens":2000000000,"output_tokens":2}}}
+{partial transcript line

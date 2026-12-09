@@ -42,6 +42,7 @@ END_REASONS = {
 }
 SLUG_RE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}"
 LINE_RE = r"[a-z0-9-]{1,40}"
+JOB_RE = r"[A-Za-z0-9_-]{1,80}"
 
 
 # ---------- time ----------
@@ -272,8 +273,45 @@ def update_line(args, sid, parser):
         state = read_json(directory / "state.json")
         if not state or state["status"] != "active":
             parser.error("此 session 沒有進行中的團隊")
-        state["lines"][args.name] = {"state": args.state, "updated_at": now_iso()}
+        lines = state["lines"]
+        if args.add_job is not None and args.name not in lines:
+            parser.error(f"找不到工作線 {args.name}")
+        line = lines.setdefault(args.name, {})
+        if args.state is not None:
+            line["state"] = args.state
+        job_ids = [args.add_job] if args.add_job is not None else args.job
+        line["jobs"] = list(dict.fromkeys([*line.get("jobs", []), *job_ids]))
+        line["updated_at"] = now_iso()
         write_json(directory / "state.json", state)
+
+
+def load_usage_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("team_usage", Path(__file__).resolve().with_name("team-usage.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def line_job_statuses(state, names=None):
+    """{line: {subagent id: completed|running|unknown|missing}} for the given (default: all) lines."""
+    lines = state.get("lines", {})
+    wanted = [name for name in (lines if names is None else names) if lines[name].get("jobs")]
+    if not wanted:
+        return {}
+    usage = load_usage_module()
+    statuses = {}
+    for name in wanted:
+        statuses[name] = {}
+        for job in lines[name]["jobs"]:
+            found = usage.subagent(state["brain_sid"], job)
+            statuses[name][job] = found["status"] if found else "missing"
+    return statuses
+
+
+def format_line_jobs(statuses):
+    return ", ".join(f"{job}: {status}" for job, status in statuses.items())
 
 
 def status(args, sid, parser):
@@ -290,9 +328,14 @@ def status(args, sid, parser):
         f"截止：{deadline_text(state)}（剩餘 {remaining_text(seconds)}）\n"
         f"回合：{state['rounds']}/{state['max_rounds']}  閒置：{state['idle']}/{state['idle_limit']}"
     )
-    print("工作線\t狀態\t更新時間")
+    try:
+        statuses = line_job_statuses(state)
+    except Exception:
+        statuses = {}
+    print("工作線\t狀態\t更新時間\tSubagents")
     for name, line in sorted(state["lines"].items()):
-        print(name, line["state"], line["updated_at"], sep="\t")
+        jobs = format_line_jobs(statuses.get(name, {})) or ", ".join(line.get("jobs", [])) or "-"
+        print(name, line.get("state", "-"), line["updated_at"], jobs, sep="\t")
 
 
 def team_check(slug):
@@ -337,7 +380,24 @@ def fingerprint(repo):
 
 
 def active_lines(state):
-    return [n for n, line in state["lines"].items() if line["state"] in ("running", "waiting-user")]
+    """Return (busy, finished): whether any line still works, and running lines whose subagents all finished.
+
+    A running line without subagents, or with one still running or of unknown status, counts as busy;
+    only an explicit "finished" from every attached subagent hands the line back to the brain.
+    """
+    lines = state["lines"]
+    if any(line.get("state") == "waiting-user" for line in lines.values()):
+        return True, []
+    running = [name for name, line in lines.items() if line.get("state") == "running"]
+    if any(not lines[name].get("jobs") for name in running):
+        return True, []
+    statuses = line_job_statuses(state, running)
+    finished = []
+    for name in running:
+        if any(status != "completed" for status in statuses.get(name, {}).values()):
+            return True, []
+        finished.append(name)
+    return False, sorted(finished)
 
 
 def display_path(path):
@@ -374,8 +434,9 @@ def hook_stop(sid):
             state["ask_once"] = False
             write_json(directory / "state.json", state)
             return None
-        if active_lines(state):
-            # Lines are working: let the brain rest until a child session wakes it.
+        busy, finished = active_lines(state)
+        if busy:
+            # Lines are working: let the brain rest until a subagent or session notification wakes it.
             state.update(idle=0, fingerprint=None)
             write_json(directory / "state.json", state)
             return None
@@ -386,10 +447,16 @@ def hook_stop(sid):
             return end_hook(directory, state, "idle")
         state["rounds"] += 1
         write_json(directory / "state.json", state)
-        reason = (
-            f"Next team round ({slug}, round {state['rounds']}): "
-            f"read {display_path(directory / 'TEAM.md')} and follow /team continuous mode."
-        )
+        plan = display_path(directory / "TEAM.md")
+        prefix = f"Next team round ({slug}, round {state['rounds']}): "
+        if finished:
+            reason = (
+                f"{prefix}subagents finished on lines {', '.join(finished)}. "
+                f"Verify, update TEAM.md, regenerate the board, then dispatch or mark lines done. "
+                f"Read {plan} and follow /team."
+            )
+        else:
+            reason = f"{prefix}read {plan} and follow /team continuous mode."
         return {"decision": "block", "reason": reason}
 
 
@@ -459,6 +526,12 @@ def line_name(value):
     return value
 
 
+def job_id(value):
+    if not re.fullmatch(JOB_RE, value):
+        raise argparse.ArgumentTypeError("subagent id 只能含英數、底線、連字號，最多 80 字")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="action", required=True)
@@ -482,8 +555,12 @@ def main():
     status_args.add_argument("--json", action="store_true", help="輸出 JSON")
     line_args = commands.add_parser("line", help="更新工作線狀態")
     line_args.add_argument("name", type=line_name, help="工作線名稱")
-    line_args.add_argument("state", choices=LINE_STATES, help="工作線狀態")
-    check_args = commands.add_parser("team-check", help="子 session 派新工作前確認團隊仍可繼續")
+    line_action = line_args.add_mutually_exclusive_group(required=True)
+    line_action.add_argument("state", nargs="?", choices=LINE_STATES, help="工作線狀態")
+    line_action.add_argument("--add-job", type=job_id, metavar="ID", help="只附加 subagent id，不變更狀態")
+    line_args.add_argument("--job", type=job_id, metavar="ID", action="append", default=[],
+                           help="附加 subagent id（Agent 工具回傳的 agentId），可重複")
+    check_args = commands.add_parser("team-check", help="各線開始新一批工作前確認團隊仍可繼續")
     check_args.add_argument("--team", type=team_slug, required=True, help="團隊 slug")
     commands.add_parser("hook-stop", help="處理 Stop hook（由 hooks.json 呼叫）")
     for command in (start_args, until_args, stop_args, status_args, line_args, commands.choices["ask"]):
@@ -508,7 +585,9 @@ def main():
     elif args.action == "ask":
         ask(sid, parser)
     elif args.action == "line":
-        update_line(args, sid, parser)
+        if args.add_job is not None and args.job:
+            line_args.error("--job 須與工作線狀態一起指定")
+        update_line(args, sid, line_args)
     else:
         status(args, sid, parser)
 

@@ -16,7 +16,7 @@
 
 | Plugin | 說明 | 文件 |
 | --- | --- | --- |
-| `ninja` | 工具組，一次安裝取得所有 skill。目前有 `/team`（大項目分流：大腦 + 子 session + 整合分支，只用 Claude，需桌面版） | [plugins/ninja/README.md](plugins/ninja/README.md) |
+| `ninja` | 工具組，一次安裝取得所有 skill。目前有 `/team`（大項目分流：單一大腦 + 背景 subagent + 本機看板，只用 Claude） | [plugins/ninja/README.md](plugins/ninja/README.md) |
 
 ## 新增 skill
 

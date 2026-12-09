@@ -1,16 +1,17 @@
 # PROJECT_STATE
 
-> 更新時間：2026-12-07
+> 更新時間：2026-12-10
 
 ## 現況
 
 - repo `claude-plugins`，marketplace 名稱 `ninja-plugins`；單一 plugin `ninja`（`plugins/ninja/`，安裝 `ninja@ninja-plugins`），所有 skill 放在裡面。
-- `ninja` `0.4.0`，目前 skill：`/team`（撞名時用全名 `/ninja:team`）、Stop hook、`scripts/team.py`（start / until / line / ask / status / team-check / stop / hook-stop）、`scripts/worktree-audit.py`（audit / cleanup）與 46 個單元測試；skill 含交辦編號（U / Q）、`/team status`（含磁碟列）、封存已完成子 session、暫存 worktree 收尾、持續模式只做確認清單（待辦清單已確認／提案兩區）、effort 預設 high。上游同步至 god `3248bf3`、`4ed4036`、`55bdc79`、`f58b564`。狀態目錄 `~/.claude/teams/<slug>/`，可用 `CLAUDE_TEAM_DIR` 覆寫。
+- `ninja` `0.5.0`，目前 skill：`/team`（撞名時用全名 `/ninja:team`）。預設「單一大腦＋看板」：各線是大腦派的背景 subagent（同線用 `SendMessage` 接續），`TEAM.md` 結構化格式；舊的每線一個子 session 模式移到 `skills/team/sessions-mode.md`，只在使用者明說時用。腳本：`team.py`（start / until / line〔`--job`／`--add-job` 綁 subagent〕/ ask / status / team-check / stop / hook-stop）、`team-board.py`（board.html、`--watch`、格式問題紅條）、`team-usage.py`（換算用量、subagent 狀態）、`worktree-audit.py`；63 個單元測試。上游同步至 god `046203b`、`6543d03`、`96ab966`。狀態目錄 `~/.claude/teams/<slug>/`（`CLAUDE_TEAM_DIR`），transcript 目錄可用 `CLAUDE_PROJECTS_DIR` 覆寫。
 - 尚無 remote；建立與 push 需使用者授權。
 
 ## 已知限制
 
-- `/team` 需要 Claude 桌面版 Code 分頁（`start_session`）；Windows 未驗證。
+- subagent 狀態讀 Claude Code 本機 transcript 的 `agent-<id>.meta.json`（未公開格式，讀不到時視為仍在跑）。
+- 終端機版 `claude` 與 Windows 未驗證；舊子 session 模式需要桌面版。
 
 ## 下一步
 

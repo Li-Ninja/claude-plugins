@@ -9,8 +9,8 @@
   "plugins": [
     {
       "name": "ninja",
-      "description": "ninja 工具組：一次安裝取得所有 skill。目前有 /team（大項目分流：大腦 + 子 session + 整合分支，只用 Claude）。",
-      "version": "0.4.0",
+      "description": "ninja 工具組：一次安裝取得所有 skill。目前有 /team（大項目分流：單一大腦 + 背景 subagent + 本機看板，只用 Claude）。",
+      "version": "0.5.0",
       "source": "./plugins/ninja"
     }
   ]
